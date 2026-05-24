@@ -1,0 +1,14 @@
+# Web framework e servidor
+fastapi>=0.100.0
+uvicorn[standard]>=0.23.0
+
+# Validação de dados e leitura do .env
+pydantic>=2.0.0
+pydantic-settings>=2.0.0
+
+# Banco de dados assíncrono
+aiomysql>=0.2.0
+PyMySQL>=1.1.0
+
+# Cache (Para quando formos ligar o Redis)
+redis>=5.0.0
