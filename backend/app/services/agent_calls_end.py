@@ -1,11 +1,12 @@
 import aiomysql
 from app.schemas.agentCallsEnd import AgentCallsEndRequest, AgentCallsEndMetrics
 from app.services.agent_performance import _build_agent_filters
+from typing import AsyncGenerator
 
 
 # Relatório de motivos de encerramento de chamadas dos agentes
 # Relatório DETALHADO de motivos de encerramento de chamadas dos agentes (As 97 linhas)
-async def fetch_agent_calls_end_reasons(pool: aiomysql.Pool, request: AgentCallsEndRequest) -> list[AgentCallsEndMetrics]:
+async def fetch_agent_calls_end_reasons(pool: aiomysql.Pool, request: AgentCallsEndRequest) -> AsyncGenerator[AgentCallsEndMetrics, None]:
     """Vai no MySQL, busca o extrato de todas as chamadas suspeitas soltas (sem agrupar)."""
 
     where_sql, params = _build_agent_filters(request)
@@ -32,16 +33,16 @@ async def fetch_agent_calls_end_reasons(pool: aiomysql.Pool, request: AgentCalls
     async with pool.acquire() as conn:
         async with conn.cursor(aiomysql.DictCursor) as cur:
             await cur.execute(sql, params)
-            rows = await cur.fetchall()
+            while True:
+                rows = await cur.fetchmany(100)
 
-            metrics_list = []
+                if not rows:
+                    break    
             for row in rows:
-                metrics_list.append(AgentCallsEndMetrics(
+                yield AgentCallsEndMetrics(
                     agent=str(row["agent"]),
                     queue=str(row["queue"]),
-                    total_suspeitas=int(row["total_suspeitas"]),
-                    desligou_na_cara=int(row["desligou_na_cara"]),
-                    abandono_fantasma=int(row["abandono_fantasma"])
-                ))
-
-            return metrics_list
+                    total_suspeitas=int(row["total_suspeitas"] or 0),
+                    desligou_na_cara=int(row["desligou_na_cara"] or 0),
+                    abandono_fantasma=int(row["abandono_fantasma"] or 0)
+                )
